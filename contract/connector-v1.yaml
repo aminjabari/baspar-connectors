@@ -96,7 +96,7 @@ components:
       properties:
         kind: { type: string, enum: [otp, image_text, choice] }
         attempt: { type: integer, minimum: 1, description: "Counts every stop of this job. The answer repeats it, so an old answer is known." }
-        image_ref: { type: string, description: "With image_text: the picture. A person reads it, never a program." }
+        image_ref: { type: string, description: "With image_text: the picture." }
         options:
           type: array
           items: { $ref: "#/components/schemas/Option" }
