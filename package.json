@@ -6,6 +6,7 @@
     "scripts": {
         "sample": "node --env-file=template/.env.example template/server.mjs",
         "new": "node tester/new.mjs",
+        "all": "node tester/all.mjs",
         "check": "node tester/run.mjs check",
         "play": "node tester/run.mjs play",
         "test": "node --test test/*.test.mjs"
