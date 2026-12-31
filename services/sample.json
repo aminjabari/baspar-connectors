@@ -1,0 +1,12 @@
+{
+    "title": "خدمت نمونه (همراه قالب خام)",
+    "steps": [
+        { "type": "login", "input": { "mobile": { "title": "موبایل", "example": "09129176722" } } },
+        { "type": "fetch", "input": {} }
+    ],
+    "facts": {
+        "type": "object", "required": ["mobile_end", "found"],
+        "properties": { "mobile_end": { "type": "string", "pattern": "^\\d{4}$" }, "found": { "type": "boolean" } }
+    },
+    "files": []
+}

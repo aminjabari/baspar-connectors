@@ -1,0 +1,6 @@
+# Each connector is a repository of its own, private to whoever writes it. This one holds only what everybody may have.
+/connectors/*
+!/connectors/README.md
+.env
+node_modules/
+__pycache__/

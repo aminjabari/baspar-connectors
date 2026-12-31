@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>امتحان کانکتور</title>
+<style>
+    :root { --ink: #14213d; --soft: #5b6478; --line: #dde3ee; --blue: #0f62d6; --good: #16784a; --bad: #b3261e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f6fa; color: var(--ink); font: 15px/1.9 Vazirmatn, Tahoma, sans-serif; }
+    header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px; }
+    h1 { font-size: 18px; margin: 0; } h2 { font-size: 15px; margin: 0 0 10px; }
+    header p { margin: 0; color: var(--soft); font-size: 13px; }
+    main { display: grid; gap: 16px; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); padding: 16px 20px; align-items: start; }
+    @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
+    section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    label { display: block; font-size: 13px; margin-bottom: 10px; }
+    input, select { display: block; width: 100%; height: 44px; border: 1px solid #aab4c6; border-radius: 8px; padding: 0 12px; font: inherit; background: #fff; }
+    input { direction: ltr; text-align: left; }
+    button { height: 44px; border: 0; border-radius: 8px; padding: 0 18px; font: inherit; background: var(--blue); color: #fff; cursor: pointer; }
+    button.quiet { background: #fff; color: var(--blue); border: 1px solid var(--line); height: 36px; font-size: 13px; }
+    button:disabled { background: #c3cbd9; cursor: default; }
+    :focus-visible { outline: 3px solid #8ab4ff; outline-offset: 1px; }
+    pre { direction: ltr; text-align: left; background: #f4f6fa; border-radius: 8px; padding: 10px; margin: 6px 0 0; overflow: auto; font: 12px/1.6 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    ul { margin: 0; padding-inline-start: 20px; } .bad { color: var(--bad); } .good { color: var(--good); }
+    .talk { border-top: 1px solid var(--line); padding: 8px 0; font-size: 13px; } .talk:first-of-type { border: 0; }
+    #ask { border: 2px solid #f0b429; border-radius: 10px; padding: 14px; margin-top: 12px; } #ask img { display: block; margin-bottom: 10px; max-width: 100%; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+</style>
+<header><h1 id="title">امتحان کانکتور</h1><p>این صفحه به‌جای بسپار با کانکتور <bdi id="url"></bdi> حرف می‌زند. اگر کانکتور به سایت واقعی وصل باشد، پیامک و آدم‌ها هم واقعی‌اند.</p></header>
+<main>
+    <div>
+        <section><h2>کار را شروع کنید</h2><form id="form"><label>قدم<select id="step"></select></label><div id="fields"></div><button>بفرست</button></form></section>
+        <section aria-live="polite"><h2>وضعیت</h2><div id="status">هنوز کاری شروع نشده.</div><form id="ask" hidden></form><div id="files"></div><p id="note" class="bad"></p>
+            <div class="row"><button class="quiet" id="poll" type="button">وضعیت را بپرس (بدون webhook)</button><button class="quiet" id="forget" type="button">نشست را تمام‌شده بگیر</button></div></section>
+    </div>
+    <div>
+        <section><h2>خلاف قرارداد</h2><div id="found"></div></section>
+        <section><h2>گفتگو</h2><div id="talk"></div></section>
+    </div>
+</main>
+<script>
+    const $ = (id) => document.getElementById(id);
+    const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
+    const STATUS = { running: 'کانکتور مشغول است…', waiting_input: 'کانکتور منتظر جواب شماست.', done: 'تمام شد.', failed: 'با خطا تمام شد.' };
+    let steps, asked, choices = '';
+
+    const post = (what, data = {}) => fetch('/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then((r) => r.json()).then(show);
+
+    function fields() {
+        const step = steps[$('step').value];
+        $('fields').replaceChildren(...Object.entries(step.input).map(([name, { title, example }]) => {
+            const label = make('label', `${title} (${name})`);
+            label.append(make('input', '', { name, value: example ?? '', autocomplete: 'off' }));
+            return label;
+        }));
+        if (step.type !== 'login' && JSON.parse(choices || '[]').length) {
+            const label = make('label', 'انتخاب مشتری (choice)');
+            const select = make('select', '', { name: 'choice' });
+            select.append(...JSON.parse(choices).map((one) => make('option', one.label, { value: one.value })));
+            label.append(select);
+            $('fields').append(label);
+        }
+    }
+
+    function question(ask) {
+        const key = ask ? `${ask.kind} ${ask.attempt}` : '';
+        if (key === asked) return;
+        asked = key;
+        $('ask').hidden = !ask;
+        if (!ask) return;
+        const label = make('label', { otp: 'کدی که به گوشی آمد', image_text: 'عدد داخل تصویر', choice: 'یکی را انتخاب کنید' }[ask.kind] + (ask.again ? ' (قبلی غلط بود)' : ''));
+        const field = ask.kind === 'choice' ? make('select', '', { name: 'value' }) : make('input', '', { name: 'value', autocomplete: 'off' });
+        if (ask.kind === 'choice') field.append(...ask.options.map((one) => make('option', one.label, { value: one.value })));
+        label.append(field);
+        $('ask').replaceChildren(...(ask.kind === 'image_text' ? [make('img', '', { src: `/picture?${ask.attempt}`, alt: 'تصویری که سایت داده است' })] : []), label, make('button', 'بفرست'));
+        field.focus();
+    }
+
+    function show(state) {
+        if (!steps) {
+            steps = state.steps;
+            $('title').textContent = state.title;
+            $('url').textContent = state.url;
+            $('step').append(...steps.map((step, i) => make('option', step.type, { value: i })));
+            fields();
+        }
+        if (JSON.stringify(state.choices) !== choices) { choices = JSON.stringify(state.choices); fields(); }
+        const { job } = state;
+        const lines = job ? [make('p', `${job.type}: ${job.broken ? 'بسپار این جواب را نمی‌پذیرد؛ ستون «خلاف قرارداد» را ببینید.' : STATUS[job.status]}`, { className: job.status === 'done' ? 'good' : job.status === 'failed' ? 'bad' : '' })] : ['هنوز کاری شروع نشده.'];
+        if (job?.error) lines.push(make('pre', job.error + (job.field ? ` (${job.field})` : '')));
+        if (job?.output) lines.push(make('pre', JSON.stringify(job.output, null, 2)));
+        if (state.hasSession) lines.push(make('p', 'یک نشست داریم؛ با قدم بعدی فرستاده می‌شود.'));
+        if (JSON.stringify(state.job) + state.hasSession !== $('status').dataset.was) { $('status').dataset.was = JSON.stringify(state.job) + state.hasSession; $('status').replaceChildren(...lines); }
+        question(job?.ask);
+        $('files').replaceChildren(...state.files.map((file, i) => make('a', `${file.name} (${file.kind ?? 'نوع ناشناخته'}، ${Math.ceil(file.size / 1024)} کیلوبایت)`, { href: `/file/${i}`, target: '_blank' })));
+        $('note').textContent = state.note;
+        const list = make('ul', '');
+        list.append(...state.found.map((one) => make('li', one, { className: 'bad' })));
+        $('found').replaceChildren(state.found.length ? list : make('p', job ? 'تا این‌جا چیزی نیست.' : 'هنوز کاری نشده.', { className: job ? 'good' : '' }));
+        if ($('talk').childElementCount !== state.talk.length || state.talk.length === 200) $('talk').replaceChildren(...state.talk.toReversed().map((one) => {
+            const row = make('div', `${one.at} ${one.way === 'out' ? 'بسپار به کانکتور' : 'کانکتور به بسپار'}: `, { className: 'talk' });
+            row.append(make('bdi', one.what), make('pre', JSON.stringify(one.data, null, 2)));
+            return row;
+        }));
+    }
+
+    $('step').addEventListener('change', fields);
+    $('form').addEventListener('submit', (event) => { event.preventDefault(); post('begin', { type: steps[$('step').value].type, input: Object.fromEntries(new FormData(event.target)) }); });
+    $('ask').addEventListener('submit', (event) => { event.preventDefault(); post('answer', { value: new FormData(event.target).get('value').trim() }); });
+    $('poll').addEventListener('click', () => post('ask'));
+    $('forget').addEventListener('click', () => post('forget'));
+    const refresh = () => fetch('/state').then((r) => r.json()).then(show).catch(() => {}).finally(() => setTimeout(refresh, 700));
+    refresh();
+</script>
+</html>

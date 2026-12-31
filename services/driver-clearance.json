@@ -1,0 +1,42 @@
+{
+    "title": "استعلام مفاصاحساب بیمه‌ی رانندگان",
+    "steps": [
+        {
+            "type": "login",
+            "input": {
+                "national_id": { "title": "کد ملی راننده", "example": "0012345611" },
+                "mobile": { "title": "موبایل ثبت‌شده در تأمین", "example": "09129176722" }
+            }
+        },
+        { "type": "fetch", "input": { "national_id": { "title": "کد ملی راننده", "example": "0012345611" } } }
+    ],
+    "facts": {
+        "type": "object",
+        "required": ["clear", "debt_rials", "debts", "first_name", "last_name", "card_missing", "card_until", "insurance_active", "advance"],
+        "properties": {
+            "clear": { "type": "boolean" },
+            "debt_rials": { "type": "integer", "minimum": 0 },
+            "debts": {
+                "type": "array",
+                "items": {
+                    "type": "object", "required": ["month", "due", "rials"],
+                    "properties": {
+                        "month": { "type": "string", "pattern": "^1[34]\\d\\d/(0[1-9]|1[0-2])$" },
+                        "due": { "type": "string", "nullable": true, "pattern": "^\\d{4}-\\d\\d-\\d\\d$" },
+                        "rials": { "type": "integer", "minimum": 0 }
+                    }
+                }
+            },
+            "first_name": { "type": "string", "nullable": true },
+            "last_name": { "type": "string", "nullable": true },
+            "card_missing": { "type": "boolean" },
+            "card_until": { "type": "string", "nullable": true, "pattern": "^\\d{4}-\\d\\d-\\d\\d$" },
+            "insurance_active": { "type": "boolean", "nullable": true },
+            "advance": {
+                "type": "object", "nullable": true, "required": ["paid", "date"],
+                "properties": { "paid": { "type": "boolean" }, "date": { "type": "string", "nullable": true, "pattern": "^\\d{4}-\\d\\d-\\d\\d$" } }
+            }
+        }
+    },
+    "files": []
+}
