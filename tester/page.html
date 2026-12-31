@@ -43,6 +43,7 @@
     const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
     const STATUS = { running: 'کانکتور مشغول است…', waiting_input: 'کانکتور منتظر جواب شماست.', done: 'تمام شد.', failed: 'با خطا تمام شد.' };
     let steps, asked, choices = '';
+    const typed = {}; // What was written in one step stays for the next one; only in this page, until it is closed.
 
     const post = (what, data = {}) => fetch('/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then((r) => r.json()).then(show);
 
@@ -50,7 +51,7 @@
         const step = steps[$('step').value];
         $('fields').replaceChildren(...Object.entries(step.input).map(([name, { title, example }]) => {
             const label = make('label', `${title} (${name})`);
-            label.append(make('input', '', { name, value: example ?? '', autocomplete: 'off' }));
+            label.append(make('input', '', { name, value: typed[name] ?? example ?? '', autocomplete: 'off' }));
             return label;
         }));
         if (step.type !== 'login' && JSON.parse(choices || '[]').length) {
@@ -105,6 +106,7 @@
     }
 
     $('step').addEventListener('change', fields);
+    $('fields').addEventListener('input', ({ target }) => { if (target.tagName === 'INPUT') typed[target.name] = target.value; });
     $('form').addEventListener('submit', (event) => { event.preventDefault(); post('begin', { type: steps[$('step').value].type, input: Object.fromEntries(new FormData(event.target)) }); });
     $('ask').addEventListener('submit', (event) => { event.preventDefault(); post('answer', { value: new FormData(event.target).get('value').trim() }); });
     $('poll').addEventListener('click', () => post('ask'));
