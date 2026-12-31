@@ -250,7 +250,7 @@
      },
      "image_ref": {
       "type": "string",
-      "description": "With image_text: the picture. A person reads it, never a program."
+      "description": "With image_text: the picture."
      },
      "options": {
       "type": "array",
