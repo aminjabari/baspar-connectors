@@ -3,7 +3,7 @@
  "info": {
   "title": "Baspar connector",
   "version": "1",
-  "description": "One connector is one outside system. It does not know what an order or a customer is.\n\nEvery call, in both directions, is signed:\n  X-Baspar-Time: seconds since 1970\n  X-Baspar-Signature: hex(HMAC-SHA256(secret, time + \"\\n\" + METHOD + \"\\n\" + path + \"\\n\" + body))\n\"path\" is the part of the address after the host, without a query. Each connector has a secret of its own.\nA call older or newer than 5 minutes is refused with 401.\n\nA new optional field or a new type of job stays in this version, and whoever does not know it ignores it.\nEverything else is a new version (baspar-connectors, GUIDE.md section 13).\n"
+  "description": "Baspar sends a job and gets its result. How the connector does it is the maker's own business.\n\nEvery call, in both directions, is signed:\n  X-Baspar-Time: seconds since 1970\n  X-Baspar-Signature: hex(HMAC-SHA256(secret, time + \"\\n\" + METHOD + \"\\n\" + path + \"\\n\" + body))\n\"path\" is the part of the address after the host, without a query. Each connector has a secret of its own.\nA call older or newer than 5 minutes is refused with 401.\n\nA new optional field or a new type of job stays in this version, and whoever does not know it ignores it.\nEverything else is a new version (baspar-connectors, GUIDE.md section 12).\n"
  },
  "paths": {
   "/jobs": {
@@ -71,7 +71,7 @@
   },
   "/jobs/{job_id}/input": {
    "post": {
-    "summary": "What the person typed. Kept in memory only, never written down.",
+    "summary": "What the person typed.",
     "requestBody": {
      "required": true,
      "content": {
@@ -94,26 +94,26 @@
   },
   "/jobs/{job_id}/cancel": {
    "post": {
-    "summary": "Nobody wants the answer any more. Part of the contract, built later.",
+    "summary": "Nobody wants the answer any more. Optional; Baspar does not call it today.",
     "responses": {
      "202": {
-      "description": "It stops as soon as it can"
+      "description": "Taken"
      },
      "501": {
-      "description": "Not built yet"
+      "description": "Not here"
      }
     }
    }
   },
   "/health": {
    "get": {
-    "summary": "Is the outside system there? Part of the contract, built later.",
+    "summary": "Is the outside system there? Optional; Baspar does not call it today.",
     "responses": {
      "200": {
       "description": "Yes"
      },
      "501": {
-      "description": "Not built yet"
+      "description": "Not here"
      },
      "503": {
       "description": "No"
@@ -123,7 +123,7 @@
   },
   "/files/{ref}": {
    "get": {
-    "summary": "A result or a picture. The address is given by the connector, is on the connector itself, and stops working after a while.",
+    "summary": "A result or a picture. The address is given by the connector and is on the connector itself.",
     "responses": {
      "200": {
       "description": "The bytes"
@@ -173,7 +173,7 @@
      },
      "request_id": {
       "type": "string",
-      "description": "To find the same work in the logs of both sides"
+      "description": "Baspar's own name for this work"
      }
     }
    },
@@ -197,7 +197,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 60,
-      "description": "The version of the connector itself"
+      "description": "What the connector calls its own version; Baspar writes it beside the order"
      },
      "job_id": {
       "type": "string",
@@ -326,7 +326,7 @@
      },
      "session_ref": {
       "type": "string",
-      "description": "After login. The cookie itself never leaves the connector."
+      "description": "After login: a name for it. Baspar gives it back with the jobs that follow."
      },
      "session_expires_at": {
       "type": "string",
@@ -334,7 +334,7 @@
      },
      "choices": {
       "type": "array",
-      "description": "After login: what the person has to choose from, and nothing more.",
+      "description": "After login: what the person has to choose from.",
       "items": {
        "$ref": "#/components/schemas/Option"
       }

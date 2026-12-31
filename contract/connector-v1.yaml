@@ -1,11 +1,11 @@
-# The contract between Baspar and every connector. Version 1. The tests of both sides read this file, so what is written here is what is tested.
+# The messages between Baspar and every connector, and nothing about how a connector works inside. Version 1. The tests of both sides read this file, so what is written here is what is tested.
 # The same file stands in Baspar (docs/contracts) and in baspar-connectors (contract); they change together, and only by the owner of Baspar.
 openapi: 3.0.3
 info:
   title: Baspar connector
   version: "1"
   description: |
-    One connector is one outside system. It does not know what an order or a customer is.
+    Baspar sends a job and gets its result. How the connector does it is the maker's own business.
 
     Every call, in both directions, is signed:
       X-Baspar-Time: seconds since 1970
@@ -14,7 +14,7 @@ info:
     A call older or newer than 5 minutes is refused with 401.
 
     A new optional field or a new type of job stays in this version, and whoever does not know it ignores it.
-    Everything else is a new version (baspar-connectors, GUIDE.md section 13).
+    Everything else is a new version (baspar-connectors, GUIDE.md section 12).
 paths:
   /jobs:
     post:
@@ -37,7 +37,7 @@ paths:
         "404": { description: No such job }
   /jobs/{job_id}/input:
     post:
-      summary: What the person typed. Kept in memory only, never written down.
+      summary: What the person typed.
       requestBody:
         required: true
         content:
@@ -48,20 +48,20 @@ paths:
         "409": { description: Nobody waits for this one any more }
   /jobs/{job_id}/cancel:
     post:
-      summary: Nobody wants the answer any more. Part of the contract, built later.
+      summary: Nobody wants the answer any more. Optional; Baspar does not call it today.
       responses:
-        "202": { description: It stops as soon as it can }
-        "501": { description: Not built yet }
+        "202": { description: Taken }
+        "501": { description: Not here }
   /health:
     get:
-      summary: Is the outside system there? Part of the contract, built later.
+      summary: Is the outside system there? Optional; Baspar does not call it today.
       responses:
         "200": { description: "Yes" }
-        "501": { description: Not built yet }
+        "501": { description: Not here }
         "503": { description: "No" }
   /files/{ref}:
     get:
-      summary: A result or a picture. The address is given by the connector, is on the connector itself, and stops working after a while.
+      summary: A result or a picture. The address is given by the connector and is on the connector itself.
       responses:
         "200": { description: The bytes }
         "404": { description: Gone }
@@ -76,14 +76,14 @@ components:
         input: { type: object, description: "What this type needs. After a login it holds session_ref." }
         idempotency_key: { type: string, minLength: 1, maxLength: 120 }
         callback_url: { type: string, description: Where the webhook goes }
-        request_id: { type: string, description: To find the same work in the logs of both sides }
+        request_id: { type: string, description: Baspar's own name for this work }
     Job:
       type: object
       description: The answer to a question, and also the body of the webhook. A webhook is sent for waiting_input, done and failed.
       required: [contract, build, job_id, status]
       properties:
         contract: { type: string, enum: ["1"] }
-        build: { type: string, minLength: 1, maxLength: 60, description: The version of the connector itself }
+        build: { type: string, minLength: 1, maxLength: 60, description: What the connector calls its own version; Baspar writes it beside the order }
         job_id: { type: string, minLength: 1, maxLength: 80 }
         status: { type: string, enum: [running, waiting_input, done, failed] }
         input_request: { $ref: "#/components/schemas/InputRequest" }
@@ -123,11 +123,11 @@ components:
         files:
           type: array
           items: { $ref: "#/components/schemas/File" }
-        session_ref: { type: string, description: "After login. The cookie itself never leaves the connector." }
+        session_ref: { type: string, description: "After login: a name for it. Baspar gives it back with the jobs that follow." }
         session_expires_at: { type: string, description: ISO 8601 }
         choices:
           type: array
-          description: "After login: what the person has to choose from, and nothing more."
+          description: "After login: what the person has to choose from."
           items: { $ref: "#/components/schemas/Option" }
     File:
       type: object

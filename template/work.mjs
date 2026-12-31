@@ -23,7 +23,7 @@ export const work = {
             }
         }
         throw new Trouble('rejected', 'too many wrong codes');
-        // A number in a picture:  await ask({ kind: 'image_text', picture: { bytes, type: 'image/png' } })   A person reads it.
+        // A number in a picture:  await ask({ kind: 'image_text', picture: { bytes, type: 'image/png' } })
         // One of several:         await ask({ kind: 'choice', options: [{ value: '1', label: 'پرونده‌ی اول' }] })
     },
 
