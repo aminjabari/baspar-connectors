@@ -34,11 +34,16 @@
 
 ## خطاها در این خدمت
 
-| چه شده | `error_code` |
-|---|---|
-| کد ملی و موبایل با هم نمی‌خوانند | `invalid_input` با `error_field: mobile` |
-| کد پیامکی غلط | پرسش دوباره با `again`، یا `rejected` |
-| قراردادی پیدا نشد | `not_found`، فقط در `fetch` |
-| نشست تمام شده | `input_expired` |
-| 5xx، کندی، پیامک فعلاً نمی‌رود | `site_down` |
-| هر جواب ناشناخته | `changed_layout` |
+| چه شده | `error_code` | `reason` |
+|---|---|---|
+| کد ملی و موبایل با هم نمی‌خوانند | `invalid_input` با `error_field: mobile` | `mobile_not_theirs` |
+| کد پیامکی غلط | پرسش دوباره با `again`، یا `wrong_credentials` | — |
+| کد به‌موقع نوشته نشد | `answer_timeout` | — |
+| قراردادی پیدا نشد | `no_record`، در `fetch` | `no_contract` |
+| نشست تمام شده | `session_not_valid` | — |
+| نشست مال کد ملی دیگری است | `session_not_valid` | `session_of_other_person` |
+| پیامک فعلاً نمی‌رود | `code_not_sent` | — |
+| 5xx، کندی | `site_down` | — |
+| هر جواب ناشناخته | `site_changed` | — |
+
+وضعیت دیگری پیش آمد؟ `reason` تازه؛ راهنما، بخش 7.

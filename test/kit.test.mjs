@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { serve, sign, Trouble } from '../template/shell.mjs';
 import * as sample from '../template/work.mjs';
+import { startAll } from '../tester/all.mjs';
 import { Baspar } from '../tester/baspar.mjs';
 import { check } from '../tester/check.mjs';
 
@@ -47,7 +50,7 @@ test('a login with a wrong code and a right one, then the work with its session'
     assert.deepEqual(fetch.now.output.facts, { mobile_end: '6722', found: true });
     const late = await baspar.begin('fetch', { session_ref: 'gone' });
     await baspar.until(late, ['failed']);
-    assert.equal(late.now.error_code, 'input_expired');
+    assert.equal(late.now.error_code, 'session_not_valid');
     assert.deepEqual(baspar.found, []);
 });
 
@@ -60,8 +63,9 @@ test('pictures, choices and files go through, and nobody answering ends the job'
             return { facts: { number, which }, files: [file('document', Buffer.from('%PDF-1.4 x'), 'application/pdf', 'a.pdf')] };
         },
         late: ({ ask }) => ask({ kind: 'otp', until: Date.now() + 200 }),
+        async nothing() { throw new Trouble('no_record', 'for the log only', { reason: 'no_contract', note: 'برای این کد ملی قراردادی ثبت نیست' }); },
         async bug() { throw new Error('a page with a secret'); },
-        async refused() { throw new Trouble('invalid_input', 'x', 'plate'); },
+        async refused() { throw new Trouble('invalid_input', 'x', { field: 'plate' }); },
     };
     const baspar = await facing({ build: 'all-1', work }, { files: ['document'] });
     const job = await baspar.begin('fetch');
@@ -73,17 +77,21 @@ test('pictures, choices and files go through, and nobody answering ends the job'
     await baspar.until(job, ['done']);
     assert.deepEqual(job.now.output.facts, { number: '12ab', which: 'b' });
     assert.deepEqual((await baspar.files(job)).map(({ name, kind }) => [name, kind]), [['document', 'pdf']]);
-    for (const [type, error] of Object.entries({ late: 'input_expired', bug: 'changed_layout' })) {
+    for (const [type, error] of Object.entries({ late: 'answer_timeout', bug: 'connector_bug', nothing: 'no_record' })) {
         const one = await baspar.begin(type);
         await baspar.until(one, ['failed']);
         assert.equal(one.now.error_code, error);
         assert.ok(!JSON.stringify(one.now).includes('secret'));
     }
+    const nothing = await baspar.begin('nothing');
+    await baspar.until(nothing, ['failed']);
+    assert.deepEqual([nothing.now.reason, nothing.now.note], ['no_contract', 'برای این کد ملی قراردادی ثبت نیست']);
+    assert.ok(!JSON.stringify(nothing.now).includes('log'));
     assert.deepEqual(baspar.found, []);
     const strange = await baspar.begin('refused', { car: '1' });
     await baspar.until(strange, ['failed']);
     assert.match(baspar.found[0], /error_field/);
-    assert.throws(() => new Trouble('moon_is_full', 'x'), TypeError);
+    for (const wrong of [['moon_is_full'], ['not_found'], ['no_record', 'x', 'mobile'], ['no_record', 'x', { reason: 'No Contract' }], ['no_record', 'x', { note: 'x'.repeat(201) }]]) assert.throws(() => new Trouble(...wrong), TypeError);
 });
 
 test('whoever waits is told when the connector is switched off', async () => {
@@ -91,7 +99,7 @@ test('whoever waits is told when the connector is switched off', async () => {
     const login = await baspar.begin('login', { mobile: '09129176722' });
     await baspar.until(login, ['waiting_input']);
     await baspar.stop();
-    assert.equal(login.now.error_code, 'site_down');
+    assert.equal(login.now.error_code, 'connector_stopped');
 });
 
 test('a connector that keeps no rule fails every check', async () => {
@@ -116,4 +124,41 @@ test('facts, files and questions that Baspar would not take are found', async ()
     const all = baspar.found.join('\n');
     for (const word of [/session_expires_at/, /دور می‌ریزد/, /facts\.clear باید boolean/, /facts\.debts نیست/, /روی خود کانکتور/, /نباید \?/, /در شناسنامه‌ی خدمت نیست/, /1 تا 100 گزینه/]) assert.match(all, word);
     assert.equal(await baspar.open('https://example.com/a.pdf'), null);
+});
+
+test('every connector of the folder is switched on together, also two with the same port and beside a broken one', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'all-'));
+    const root = new URL('..', import.meta.url);
+    let all;
+    try {
+        for (const name of ['one', 'two', 'broken']) {
+            cpSync(new URL('template', root), join(folder, name), { recursive: true });
+            writeFileSync(join(folder, name, '.env'), 'CONNECTOR_SECRET=s-' + name + '\nPORT=18931\n');
+        }
+        cpSync(new URL('services/sample.json', root), join(folder, 'one', 'service.json'));
+        writeFileSync(join(folder, 'broken', 'work.mjs'), 'throw new Error("no");');
+        mkdirSync(join(folder, 'notes')); // No connector.
+        const lines = [];
+        all = await startAll({ folder, home: 0, say: (line) => lines.push(line) });
+        const [broken, one, two] = all.connectors;
+        assert.deepEqual([broken.name, broken.state, one.state, two.state], ['broken', 'off', 'on', 'on']);
+        assert.ok(lines.some((line) => line.startsWith('[broken]')));
+        assert.notEqual(one.url, two.url);
+        assert.match(await (await fetch(one.page)).text(), /<html/);
+        assert.equal(two.page, undefined); // It has no service sheet.
+        assert.ok((await (await fetch(all.url)).text()).includes(one.page));
+
+        const again = await startAll({ folder, names: ['one'], home: 0, say() {} });
+        // The port of its .env may be another one than the port it got, so either it is found or it is started once more.
+        assert.ok(['on', 'before'].includes(again.connectors[0].state));
+        again.stop();
+        await assert.rejects(startAll({ folder, names: ['nobody'], home: 0 }), /nobody/);
+
+        all.stop();
+        for (let tries = 0; tries < 40 && (await fetch(two.url).catch(() => null)); tries++) await new Promise((done) => setTimeout(done, 50));
+        await assert.rejects(fetch(two.url));
+    } finally {
+        all?.stop();
+        rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
 });

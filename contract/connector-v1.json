@@ -225,6 +225,18 @@
      "error_field": {
       "type": "string",
       "description": "With invalid_input: the name in input that was refused"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "maxLength": 60,
+      "description": "With failed, optional: a lasting name for what exactly happened, for example no_contract. A new one needs no agreement; Baspar tells its managers about it"
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "With failed, optional: the same in one Persian sentence, for our colleagues. Nothing about the person, and not the words of the site"
      }
     }
    },
@@ -363,13 +375,20 @@
    },
    "ErrorCode": {
     "type": "string",
+    "description": "One name for each situation. Baspar decides about the order and the money from this word alone.",
     "enum": [
      "invalid_input",
-     "not_found",
-     "input_expired",
-     "rejected",
+     "no_account",
+     "no_record",
+     "wrong_credentials",
+     "request_refused",
+     "answer_timeout",
+     "session_not_valid",
+     "code_not_sent",
      "site_down",
-     "changed_layout"
+     "site_changed",
+     "connector_bug",
+     "connector_stopped"
     ]
    },
    "Refusal": {

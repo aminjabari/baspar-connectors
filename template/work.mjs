@@ -12,7 +12,7 @@ export const work = {
     },
 
     async login({ input, ask, openSession }) {
-        if (!/^09\d{9}$/.test(input.mobile ?? '')) throw new Trouble('invalid_input', 'no mobile number', 'mobile');
+        if (!/^09\d{9}$/.test(input.mobile ?? '')) throw new Trouble('invalid_input', 'no mobile number', { field: 'mobile' });
         // Here the site sends the code. "until" is as long as the site takes it.
         const until = Date.now() + 5 * 60_000;
         for (let tries = 0; tries < 5; tries++) {
@@ -22,7 +22,9 @@ export const work = {
                 return openSession({ cookies, mobile: input.mobile }, 30);
             }
         }
-        throw new Trouble('rejected', 'too many wrong codes');
+        throw new Trouble('wrong_credentials', 'too many wrong codes');
+        // Something your site alone knows gets a name of its own, beside the code:
+        //   throw new Trouble('no_record', 'no contract', { reason: 'no_contract', note: 'برای این کد ملی قراردادی ثبت نیست' })
         // A number in a picture:  await ask({ kind: 'image_text', picture: { bytes, type: 'image/png' } })
         // One of several:         await ask({ kind: 'choice', options: [{ value: '1', label: 'پرونده‌ی اول' }] })
     },

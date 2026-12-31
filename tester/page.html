@@ -88,7 +88,7 @@
         if (JSON.stringify(state.choices) !== choices) { choices = JSON.stringify(state.choices); fields(); }
         const { job } = state;
         const lines = job ? [make('p', `${job.type}: ${job.broken ? 'بسپار این جواب را نمی‌پذیرد؛ ستون «خلاف قرارداد» را ببینید.' : STATUS[job.status]}`, { className: job.status === 'done' ? 'good' : job.status === 'failed' ? 'bad' : '' })] : ['هنوز کاری شروع نشده.'];
-        if (job?.error) lines.push(make('pre', job.error + (job.field ? ` (${job.field})` : '')));
+        if (job?.error) lines.push(make('pre', job.error + (job.field ? ` (${job.field})` : '') + (job.reason ? `\n${job.reason}` : '') + (job.note ? `\n${job.note}` : '')));
         if (job?.output) lines.push(make('pre', JSON.stringify(job.output, null, 2)));
         if (state.hasSession) lines.push(make('p', 'یک نشست داریم؛ با قدم بعدی فرستاده می‌شود.'));
         if (JSON.stringify(state.job) + state.hasSession !== $('status').dataset.was) { $('status').dataset.was = JSON.stringify(state.job) + state.hasSession; $('status').replaceChildren(...lines); }

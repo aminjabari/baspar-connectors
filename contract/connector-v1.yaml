@@ -90,6 +90,8 @@ components:
         output: { $ref: "#/components/schemas/Output" }
         error_code: { $ref: "#/components/schemas/ErrorCode" }
         error_field: { type: string, description: "With invalid_input: the name in input that was refused" }
+        reason: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 60, description: "With failed, optional: a lasting name for what exactly happened, for example no_contract. A new one needs no agreement; Baspar tells its managers about it" }
+        note: { type: string, minLength: 1, maxLength: 200, description: "With failed, optional: the same in one Persian sentence, for our colleagues. Nothing about the person, and not the words of the site" }
     InputRequest:
       type: object
       required: [kind, attempt]
@@ -138,7 +140,20 @@ components:
         filename: { type: string }
     ErrorCode:
       type: string
-      enum: [invalid_input, not_found, input_expired, rejected, site_down, changed_layout]
+      description: One name for each situation. Baspar decides about the order and the money from this word alone.
+      enum:
+        - invalid_input      # The site does not take one of the inputs; error_field says which
+        - no_account         # The person has no account at the site, so nobody can log in
+        - no_record          # The site answered, and it has nothing about this person
+        - wrong_credentials  # The password, the code or the number in the picture was wrong too often
+        - request_refused    # The site understood the request and refuses it
+        - answer_timeout     # The person did not type what was asked in time
+        - session_not_valid  # The session is over, unknown, or belongs to somebody else
+        - code_not_sent      # The site is there and cannot send its code now
+        - site_down          # The site is away, slow or answers 5xx
+        - site_changed       # An answer or a page the connector does not know
+        - connector_bug      # The connector itself broke; the site may be well
+        - connector_stopped  # The connector was switched off in the middle of the job
     Refusal:
       type: object
       required: [error]

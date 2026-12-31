@@ -5,14 +5,25 @@ import { createServer } from 'node:http';
 
 const JOB_MINUTES = 60;
 const OPEN_JOBS = 200;
-const ERRORS = ['invalid_input', 'not_found', 'input_expired', 'rejected', 'site_down', 'changed_layout'];
+const ERRORS = [
+    'invalid_input', 'no_account', 'no_record', 'wrong_credentials', 'request_refused', 'answer_timeout', 'session_not_valid',
+    'code_not_sent', 'site_down', 'site_changed', 'connector_bug', 'connector_stopped',
+];
 
-/** The one way to end a job without a result. "why" is for your own log: never a name, a number, a code or a page. */
+/**
+ * The one way to end a job without a result. "why" is for your own log: never a name, a number, a code or a page.
+ * What Baspar hears is the code and, if you give them: field (with invalid_input), reason (your own lasting name for exactly this
+ * situation) and note (the same in one Persian sentence for the colleagues there; nothing about the person).
+ */
 export class Trouble extends Error {
-    constructor(code, why, field) {
+    constructor(code, why, more = {}) {
         if (!ERRORS.includes(code)) throw new TypeError(`The contract has no error "${code}".`);
+        const { field, reason, note, ...rest } = typeof more === 'object' ? more : { more };
+        if (Object.keys(rest).length) throw new TypeError(`A Trouble takes field, reason and note, not "${Object.keys(rest)}".`);
+        if (reason !== undefined && !/^[a-z][a-z0-9_]{0,59}$/.test(reason)) throw new TypeError(`"${reason}" is no name for a reason.`);
+        if (note !== undefined && !(note.length >= 1 && note.length <= 200)) throw new TypeError('A note has 1 to 200 letters.');
         super(why);
-        Object.assign(this, { code, field });
+        Object.assign(this, { code, field, reason, note });
     }
 }
 
@@ -97,9 +108,9 @@ export async function serve({ build, work }, { CONNECTOR_SECRET: secret, PORT = 
             log(job, type, 'done');
         } catch (error) {
             const known = error instanceof Trouble;
-            end = { status: 'failed', error_code: known ? error.code : 'changed_layout', ...(error.field ? { error_field: error.field } : {}) };
+            end = known ? { status: 'failed', error_code: error.code, error_field: error.field, reason: error.reason, note: error.note } : { status: 'failed', error_code: 'connector_bug' };
             // The message of an error nobody expected may hold a piece of a page, so only its kind and place are written.
-            log(job, type, known ? `${error.code}: ${error.message}` : `BUG ${error?.name} ${String(error?.stack).match(/\n\s+at .*/)?.[0].trim() ?? ''}`);
+            log(job, type, known ? `${error.code}${error.reason ? ` (${error.reason})` : ''}: ${error.message}` : `BUG ${error?.name} ${String(error?.stack).match(/\n\s+at .*/)?.[0].trim() ?? ''}`);
         }
         if (!job.over) tell(job, { ...end, over: true });
     }
@@ -107,7 +118,7 @@ export async function serve({ build, work }, { CONNECTOR_SECRET: secret, PORT = 
     /** What work.mjs can use beside "input". */
     const tools = (job) => ({
         /**
-         * Asks the person and waits. again: the answer before this one was wrong. Nobody answers in time: the job ends with input_expired.
+         * Asks the person and waits. again: the answer before this one was wrong. Nobody answers in time: the job ends with answer_timeout.
          * @param {{kind: 'otp'|'image_text'|'choice', until?: number, again?: boolean, picture?: {bytes: Buffer, type: string}, options?: {value: string, label: string}[]}} what
          * @returns {Promise<string>}
          */
@@ -122,7 +133,7 @@ export async function serve({ build, work }, { CONNECTOR_SECRET: secret, PORT = 
             const value = await typed;
             clearTimeout(clock);
             job.status = 'running';
-            if (value === null) throw new Trouble('input_expired', 'nobody answered in time');
+            if (value === null) throw new Trouble('answer_timeout', 'nobody answered in time');
             return value;
         },
         /** Keeps cookies and tokens here, and gives what a login has to answer: only a name for them leaves the connector. */
@@ -134,7 +145,7 @@ export async function serve({ build, work }, { CONNECTOR_SECRET: secret, PORT = 
         /** What openSession kept, for the job after the login. */
         session(ref) {
             const kept = sessions.get(ref);
-            if (!kept || kept.until < Date.now()) throw new Trouble('input_expired', 'no such session');
+            if (!kept || kept.until < Date.now()) throw new Trouble('session_not_valid', 'no such session');
             return kept.data;
         },
         /** One row of "files" in the output. PDF, JPEG, PNG or WebP. */
@@ -147,8 +158,9 @@ export async function serve({ build, work }, { CONNECTOR_SECRET: secret, PORT = 
         return `${job.here}/files/${ref}`;
     }
 
-    const view = ({ job_id, status, input_request, output, error_code, error_field }) => ({
-        contract: '1', build, job_id, status, ...(status === 'waiting_input' ? { input_request } : {}), ...(output ? { output } : {}), ...(error_code ? { error_code } : {}), ...(error_field ? { error_field } : {}),
+    // What is undefined does not go into the JSON.
+    const view = ({ job_id, status, input_request, output, error_code, error_field, reason, note }) => ({
+        contract: '1', build, job_id, status, ...(status === 'waiting_input' ? { input_request } : {}), output, error_code, error_field, reason, note,
     });
 
     /** Changes the job and sends the webhook, a few times if nobody listens; after that Baspar asks by itself. */
@@ -172,7 +184,7 @@ export async function serve({ build, work }, { CONNECTOR_SECRET: secret, PORT = 
     async function stop() {
         clearInterval(clean);
         const open = [...jobs.values()].filter((job) => !job.over);
-        await Promise.race([Promise.all(open.map((job) => tell(job, { status: 'failed', error_code: 'site_down', over: true }))), wait(5000)]);
+        await Promise.race([Promise.all(open.map((job) => tell(job, { status: 'failed', error_code: 'connector_stopped', over: true }))), wait(5000)]);
         open.forEach((job) => job.typed?.(null));
         server.closeAllConnections();
         await new Promise((done) => server.close(done));

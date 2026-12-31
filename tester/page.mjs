@@ -12,7 +12,7 @@ export function page(baspar) {
     const state = () => ({
         title: service.title, url: baspar.url, steps: service.steps, note, choices, hasSession: session !== null, found: baspar.found, talk: baspar.talk,
         files: files.map(({ name, kind, size }) => ({ name, kind, size })),
-        job: job && { type: job.type, status: job.status, broken: job.broken, heard: job.heard, ask: job.status === 'waiting_input' ? job.now.input_request : null, error: job.now?.error_code, field: job.now?.error_field, output: job.now?.output },
+        job: job && { type: job.type, status: job.status, broken: job.broken, heard: job.heard, ask: job.status === 'waiting_input' ? job.now.input_request : null, error: job.now?.error_code, field: job.now?.error_field, reason: job.now?.reason, note: job.now?.note, output: job.now?.output },
     });
 
     const actions = {
